@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>pi-durable harness loop · 4K</title>
+<style>
+  :root {
+    --bg: #f6f4ef;
+    --ink: #16171b;
+    --muted: #6b6f76;
+    --line: #dcd6c9;
+    --card: #ffffff;
+    --accent: #c2410c;
+    --accent-soft: #f8e6da;
+    --teal: #1d5c63;
+    --teal-soft: #dce9e8;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .stage {
+    position: relative; width: 1920px; height: 1080px;
+    background:
+      radial-gradient(1200px 700px at 18% 42%, #fffdf8 0%, rgba(255,253,248,0) 62%),
+      radial-gradient(900px 600px at 88% 78%, #eef2ef 0%, rgba(238,242,239,0) 60%),
+      var(--bg);
+  }
+  .stage::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(to right, rgba(22,23,27,.035) 1px, transparent 1px),
+                      linear-gradient(to bottom, rgba(22,23,27,.035) 1px, transparent 1px);
+    background-size: 64px 64px;
+    opacity: .32;
+  }
+
+  header {
+    position: absolute; left: 84px; right: 84px; top: 46px;
+    display: flex; align-items: baseline; justify-content: space-between; z-index: 20;
+  }
+  .brand { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .brand span { color: var(--accent); }
+  .kicker { font-size: 13px; letter-spacing: .22em; color: var(--muted); font-weight: 600; }
+
+  .ring-wrap { position: absolute; left: 0; top: 0; width: 1040px; height: 1080px; }
+  svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .ring-base { fill: none; stroke: #d5cec0; stroke-width: 2.4; }
+  .write-line { fill: none; stroke: #b9b3a7; stroke-width: 2; opacity: .5; }
+  .tool-link { fill: none; stroke: #bfd9d2; stroke-width: 2; stroke-dasharray: 4 6; opacity: .9; }
+
+  .dot {
+    position: absolute; width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 0 9px rgba(194,65,12,.12);
+    margin: -10px 0 0 -10px; z-index: 5; pointer-events: none;
+  }
+
+  .node {
+    position: absolute; width: 196px; min-height: 74px;
+    transform: translate(-50%, -50%);
+    background: var(--card); border: 1.6px solid var(--line); border-radius: 16px;
+    padding: 10px 12px; display: flex; gap: 12px; align-items: flex-start;
+    z-index: 6;
+  }
+  .node .n {
+    flex: 0 0 28px; height: 28px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 13px; font-weight: 800;
+    background: #f0ede6; color: var(--muted); margin-top: 2px;
+  }
+  .node .label { display: block; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+  .node .hint { display: block; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .node.on {
+    border-color: var(--accent); background: #fffaf5;
+    box-shadow: 0 16px 40px rgba(194,65,12,.14);
+  }
+  .node.on .n { background: var(--accent); color: #fff; }
+
+  .storage {
+    position: absolute; left: 320px; top: 902px; width: 600px; height: 88px;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    background: #fff; border: 1.6px solid var(--line); border-radius: 16px;
+    padding: 12px 20px; z-index: 6;
+  }
+  .storage .s-title { font-size: 18px; font-weight: 800; }
+  .storage .s-sub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .storage .s-chip {
+    font-size: 12px; color: var(--muted); border: 1px solid var(--line);
+    border-radius: 999px; padding: 3px 11px; background: #f7f5f0; flex: 0 0 auto;
+  }
+
+  .core {
+    position: absolute; left: 620px; top: 545px; transform: translate(-50%, -50%);
+    width: 360px; text-align: center; z-index: 4; pointer-events: none;
+  }
+  .core .num { font-size: 108px; line-height: .95; font-weight: 800; letter-spacing: -0.05em; }
+  .core .intro-title { font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .core .intro-sub { font-size: 15px; letter-spacing: .18em; color: var(--muted); margin-top: 12px; text-transform: uppercase; }
+
+  .tool {
+    position: absolute; left: 882px; top: 735px; width: 150px;
+    background: #fff; border: 1.6px solid #bfd9d2; border-radius: 14px;
+    padding: 12px 14px; z-index: 7;
+  }
+  .tool .t { font-size: 14px; font-weight: 800; color: var(--teal); }
+  .tool .d { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tool .spin {
+    position: absolute; right: 12px; top: 14px; width: 14px; height: 14px;
+    border: 2px solid #cfe1df; border-top-color: var(--teal); border-radius: 50%;
+  }
+
+  aside.panel {
+    position: absolute; left: 1040px; top: 214px; width: 800px; z-index: 15;
+  }
+  .eyebrow { font-size: 13px; letter-spacing: .24em; color: var(--accent); font-weight: 800; }
+  aside.panel h1 {
+    margin: 14px 0 0; font-size: 66px; line-height: 1.02; letter-spacing: -0.035em; font-weight: 800;
+  }
+  aside.panel .desc {
+    margin: 26px 0 0; font-size: 27px; line-height: 1.55; color: #34363c; max-width: 700px;
+  }
+  .chip {
+    display: inline-block; margin-top: 30px; font-size: 14px; color: var(--teal);
+    background: var(--teal-soft); border: 1.2px solid #c3d9d6; border-radius: 999px; padding: 7px 15px;
+    font-weight: 600;
+  }
+  .triggers { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px; max-width: 700px; }
+  .triggers span {
+    font-size: 15px; color: #4a4d55; background: #fff; border: 1.2px solid var(--line);
+    border-radius: 999px; padding: 8px 15px; font-weight: 600;
+  }
+  ul.points { list-style: none; margin: 34px 0 0; padding: 0; }
+  ul.points li { display: flex; gap: 16px; margin-bottom: 22px; }
+  ul.points .idx {
+    flex: 0 0 34px; height: 34px; border-radius: 50%; background: #fff; border: 1.4px solid var(--line);
+    display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--accent);
+  }
+  ul.points .t { font-size: 19px; font-weight: 800; }
+  ul.points .d { font-size: 15.5px; color: var(--muted); margin-top: 3px; }
+
+  footer {
+    position: absolute; left: 84px; right: 84px; bottom: 34px;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px; color: var(--muted); z-index: 20;
+  }
+  .dots { display: flex; gap: 7px; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #c9c3b6; background: transparent; }
+  .dots i.on { background: var(--accent); border-color: var(--accent); }
+  .note b { color: var(--ink); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <header>
+    <div class="brand">pi durable<span>.</span></div>
+    <div class="kicker">HARNESS LOOP</div>
+  </header>
+
+  <div class="ring-wrap">
+    <svg class="ring" viewBox="0 0 1920 1080" aria-hidden="true">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" fill="#1d5c63"></path>
+        </marker>
+      </defs>
+      <path id="baseRing" class="ring-base" d=""></path>
+      <path id="writeLine" class="write-line" d="M 620 872 L 620 902"></path>
+      <path id="toolLink" class="tool-link" d="M 892 727 L 916 735"></path>
+      <g id="readGroup" opacity="0">
+        <path d="M 320.9 684.4 A 330 330 0 0 1 301.2 459.6" fill="none"
+              stroke="#1d5c63" stroke-width="3.4" stroke-dasharray="10 9" marker-end="url(#arrow)"></path>
+        <g id="readLabels" opacity="0">
+          <text x="318" y="533" font-size="17" font-weight="800" fill="#1d5c63">load checkpoint</text>
+          <text x="318" y="556" font-size="13.5" fill="#1d5c63" opacity="0.78">from Storage</text>
+        </g>
+      </g>
+    </svg>
+
+    <div class="dot" id="dot"></div>
+
+    <div class="node" data-i="0">
+      <span class="n">1</span>
+      <span><span class="label">Conversation</span><span class="hint">transcript</span></span>
+    </div>
+    <div class="node" data-i="1">
+      <span class="n">2</span>
+      <span><span class="label">Submit</span><span class="hint">input / steer</span></span>
+    </div>
+    <div class="node" data-i="2">
+      <span class="n">3</span>
+      <span><span class="label">Run</span><span class="hint">model + tools</span></span>
+    </div>
+    <div class="node" data-i="3">
+      <span class="n">4</span>
+      <span><span class="label">Commit</span><span class="hint">atomic write</span></span>
+    </div>
+    <div class="node" data-i="4">
+      <span class="n">5</span>
+      <span><span class="label">Sleep</span><span class="hint">checkpoint</span></span>
+    </div>
+    <div class="node" data-i="5">
+      <span class="n">6</span>
+      <span><span class="label">Recovery</span><span class="hint">load checkpoint</span></span>
+    </div>
+
+    <div class="storage" id="storage">
+      <div>
+        <div class="s-title">Storage</div>
+        <div class="s-sub">SQLite WAL · commit log · checkpoints</div>
+      </div>
+      <div class="s-chip" id="storageChip">commit log</div>
+    </div>
+
+    <div class="core" id="core">
+      <div class="intro-title" id="introTitle">pi durable</div>
+      <div class="intro-sub" id="introSub">harness loop</div>
+      <div class="num" id="coreNum" style="display:none">01</div>
+    </div>
+
+    <div class="tool" id="tool">
+      <div class="spin"></div>
+      <div class="t">tool call</div>
+      <div class="d">search_web()</div>
+    </div>
+  </div>
+
+  <aside class="panel">
+    <div class="eyebrow" id="pEyebrow">OVERVIEW</div>
+    <h1 id="pTitle">Harness Loop</h1>
+    <p class="desc" id="pDesc">一个 harness 工具：把 pi agent 的被动执行，变成持续的主动运行。</p>
+    <span class="chip" id="pChip">pi durable</span>
+    <div class="triggers" id="triggers"></div>
+    <ul class="points" id="points">
+      <li id="pt0"><span class="idx">1</span><span><span class="t">状态先落盘</span><span class="d">conversation / entry / task 都存在 Storage</span></span></li>
+      <li id="pt1"><span class="idx">2</span><span><span class="t">每一步都可提交</span><span class="d">commit 之后才算数，失败整轮重来</span></span></li>
+      <li id="pt2"><span class="idx">3</span><span><span class="t">崩溃可恢复</span><span class="d">从最后一个 checkpoint 继续，不重跑</span></span></li>
+    </ul>
+  </aside>
+
+  <footer>
+    <div class="dots" id="dots"></div>
+    <div class="note"><b>crash-safe</b> · commit log + checkpoint · resume from the last step</div>
+  </footer>
+</div>
+
+<script>
+const ANGLES = [-90, -30, 30, 90, 150, 210];
+const CX = 620, CY = 545, R = 290;
+const T = { s1: 14.10, s2: 17.72, s3: 29.92, s4: 35.72, s5: 41.12, s6: 47.02, s7: 52.42, end: 58.03 };
+const STARTS = [T.s1, T.s2, T.s3, T.s4, T.s5, T.s6, T.s7];
+
+const STEPS = [
+  { node: 0, title: "Conversation", desc: "每个循环都从一条 conversation 开始：初始化一段对话，user、assistant、steer 都是 durable entry。", chip: "conversation #42" },
+  { node: 1, title: "Submit", desc: "接受指令：用户输入、定时器、其他 agent、CLI 调用，也可以是执行过程中插话。requestId 保证幂等。", chip: "submit · requestId",
+    triggers: ["用户输入", "定时器", "其他 agent", "CLI", "执行中插话"] },
+  { node: 2, title: "Run", desc: "进入运行：模型决定下一步，需要时调用工具拿到结果，再继续。", chip: "run · one phase" },
+  { node: 3, title: "Commit", desc: "每一步都通过 commit 原子写入 Storage：entry、document、task state 一起落盘，作为长期记录。", chip: "atomic write" },
+  { node: 4, title: "Sleep", desc: "执行完毕进入 sleep：checkpoint 写入 Storage，等待下一个任务。重启也不丢。", chip: "checkpoint" },
+  { node: 5, title: "Recovery", desc: "新任务或崩溃之后进入 recovery：从 Storage 读回 checkpoint，接着往下跑。", chip: "load checkpoint" },
+  { node: 0, title: "Next conversation", desc: "然后继续下一个 conversation。这就是一个完整的 pi durable harness loop。", chip: "loop ↻", fullLoop: true },
+];
+
+const els = {
+  dot: document.getElementById("dot"),
+  baseRing: document.getElementById("baseRing"),
+  nodes: [...document.querySelectorAll(".node")],
+  storage: document.getElementById("storage"),
+  storageChip: document.getElementById("storageChip"),
+  writeLine: document.getElementById("writeLine"),
+  readGroup: document.getElementById("readGroup"),
+  readLabels: document.getElementById("readLabels"),
+  tool: document.getElementById("tool"),
+  toolLink: document.getElementById("toolLink"),
+  coreNum: document.getElementById("coreNum"),
+  introTitle: document.getElementById("introTitle"),
+  introSub: document.getElementById("introSub"),
+  pEyebrow: document.getElementById("pEyebrow"),
+  pTitle: document.getElementById("pTitle"),
+  pDesc: document.getElementById("pDesc"),
+  pChip: document.getElementById("pChip"),
+  triggers: document.getElementById("triggers"),
+  points: document.getElementById("points"),
+  dots: document.getElementById("dots"),
+};
+
+const nodes = els.nodes;
+nodes.forEach((el, i) => {
+  const a = (ANGLES[i] * Math.PI) / 180;
+  el.style.left = CX + R * Math.cos(a) + "px";
+  el.style.top = CY + R * Math.sin(a) + "px";
+});
+for (let i = 0; i < 7; i++) els.dots.appendChild(document.createElement("i"));
+
+function arcD(cx, cy, r, startDeg, sweepDeg) {
+  const a0 = (startDeg * Math.PI) / 180;
+  const a1 = ((startDeg + sweepDeg) * Math.PI) / 180;
+  const x0 = cx + r * Math.cos(a0), y0 = cy + r * Math.sin(a0);
+  const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+  const large = Math.abs(sweepDeg) > 180 ? 1 : 0;
+  const sweep = sweepDeg >= 0 ? 1 : 0;
+  return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${r} ${r} 0 ${large} ${sweep} ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+// ring is open between Sleep (150°) and Recovery (210°)
+els.baseRing.setAttribute("d", arcD(CX, CY, R, 210, 300));
+
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const seg = (t, a, b) => clamp01((t - a) / (b - a));
+
+function stepIndexAt(t) {
+  let idx = -1;
+  for (let i = 0; i < STARTS.length; i++) if (t >= STARTS[i]) idx = i;
+  return idx;
+}
+
+function angleAt(t) {
+  const idx = stepIndexAt(t);
+  if (idx < 0) {
+    if (t < 6.4) return ANGLES[0];
+    return ANGLES[0] + (t - 6.4) * 16;
+  }
+  if (idx === 0) return ANGLES[0];
+  const s = STEPS[idx];
+  const prevAngle = ANGLES[STEPS[idx - 1].node];
+  let target = ANGLES[s.node];
+  while (target <= prevAngle + 0.001) target += 360;
+  const start = STARTS[idx];
+  const p = ease(clamp01((t - start) / 0.85));
+  const base = prevAngle + (target - prevAngle) * p;
+  if (s.fullLoop && t > start + 0.85) return base + (t - start - 0.85) * 4;
+  return base;
+}
+
+function setDot(deg) {
+  const rad = (deg * Math.PI) / 180;
+  els.dot.style.left = CX + R * Math.cos(rad) + "px";
+  els.dot.style.top = CY + R * Math.sin(rad) + "px";
+}
+
+function render(t) {
+  // node reveal
+  nodes.forEach((el, i) => {
+    const on = clamp01((t - (1.0 + i * 0.28)) / 0.5);
+    el.style.opacity = String(on * (t < T.s1 ? 0.92 : 1));
+    el.style.transform = `translate(-50%, -50%) scale(${0.94 + 0.06 * on})`;
+  });
+
+  // intro text
+  const introFade = 1 - seg(t, T.s1 - 0.4, T.s1 + 0.2);
+  els.introTitle.style.opacity = String(introFade);
+  els.introSub.style.opacity = String(introFade);
+  els.introTitle.style.display = t < T.s1 ? "block" : "none";
+  els.introSub.style.display = t < T.s1 ? "block" : "none";
+  els.coreNum.style.display = t >= T.s1 ? "block" : "none";
+
+  // panel
+  const idx = stepIndexAt(t);
+  if (idx < 0) {
+    els.pEyebrow.textContent = "OVERVIEW";
+    els.pTitle.textContent = "Harness Loop";
+    els.pDesc.textContent = "一个 harness 工具：把 pi agent 的被动执行，变成持续的主动运行。";
+    els.pChip.textContent = "pi durable";
+    els.pChip.style.display = "inline-block";
+    els.triggers.style.display = "none";
+    els.points.style.display = "block";
+    els.points.querySelectorAll("li").forEach((li, i) => {
+      li.style.opacity = String(clamp01((t - (7.0 + i * 1.7)) / 0.55));
+    });
+  } else {
+    const s = STEPS[idx];
+    els.pEyebrow.textContent = `STEP ${String(idx + 1).padStart(2, "0")} / 07`;
+    els.pTitle.textContent = s.title;
+    els.pDesc.textContent = s.desc;
+    els.pChip.textContent = s.chip;
+    els.pChip.style.display = "inline-block";
+    els.points.style.display = "none";
+
+    els.coreNum.textContent = s.fullLoop ? "↻" : String(idx + 1).padStart(2, "0");
+    els.coreNum.style.fontSize = s.fullLoop ? "120px" : "108px";
+    els.coreNum.style.transform = s.fullLoop ? `rotate(${(t - STARTS[6]) * 40}deg)` : "none";
+
+    if (s.triggers) {
+      els.triggers.style.display = "flex";
+      const base = STARTS[idx];
+      const times = [4.4, 5.4, 6.4, 7.4, 9.4];
+      els.triggers.innerHTML = "";
+      s.triggers.forEach((label, i) => {
+        const span = document.createElement("span");
+        span.textContent = label;
+        const on = clamp01((t - (base + times[i])) / 0.4);
+        span.style.opacity = String(on);
+        span.style.transform = `translateY(${(1 - on) * 7}px)`;
+        els.triggers.appendChild(span);
+      });
+    } else {
+      els.triggers.style.display = "none";
+      els.triggers.innerHTML = "";
+    }
+  }
+
+  // active node
+  const activeNode = idx >= 0 ? STEPS[idx].node : -1;
+  nodes.forEach((el, i) => el.classList.toggle("on", i === activeNode));
+
+  // storage
+  const write = idx === 3 ? clamp01((t - STARTS[3] + 0.1) / 0.5) : 0;
+  const read = idx === 5 ? clamp01((t - STARTS[5] + 0.1) / 0.5) : 0;
+  els.storage.style.borderColor = write > 0.5 ? "#c2410c" : read > 0.5 ? "#3b5bdb" : "#dcd6c9";
+  els.storage.style.background = write > 0.5 ? "#fffaf5" : read > 0.5 ? "#f8f9ff" : "#ffffff";
+  els.storageChip.textContent = read > 0.5 ? "load" : write > 0.5 ? "write" : "commit log";
+  els.writeLine.style.stroke = write > 0.5 ? "#c2410c" : "#b9b3a7";
+  els.writeLine.style.strokeWidth = write > 0.5 ? "3.4" : "2";
+  els.writeLine.style.opacity = write > 0.5 ? "1" : ".5";
+
+  // recovery reads the checkpoint written at sleep
+  const readOn = idx === 5 ? clamp01((t - STARTS[5]) / 0.5) : 0;
+  els.readGroup.style.opacity = String(0.3 + 0.7 * readOn);
+  els.readLabels.style.opacity = String(readOn);
+
+  // tool card only during Run
+  const toolOn = t < STARTS[2] ? 0 : t < STARTS[3] ? 1 : Math.max(0, 1 - (t - STARTS[3]) / 0.45);
+  els.tool.style.opacity = String(toolOn);
+  els.tool.style.transform = `translateY(${(1 - toolOn) * 6}px) scale(${0.97 + 0.03 * toolOn})`;
+  els.toolLink.style.opacity = String(toolOn * 0.9);
+
+  // dots
+  [...els.dots.children].forEach((d, i) => d.classList.toggle("on", i === idx));
+
+  setDot(angleAt(t));
+}
+
+window.setTime = (t) => { render(t); };
+window.__duration = T.end;
+window.__ready = true;
+render(0);
+</script>
+</body>
+</html>

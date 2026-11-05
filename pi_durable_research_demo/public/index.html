@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pi durable · research agent</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --panel: #161b22;
+      --panel2: #1c2128;
+      --line: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+    #app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
+    aside {
+      border-right: 1px solid var(--line);
+      background: var(--panel);
+      padding: 18px 14px;
+      overflow: auto;
+    }
+    aside h1 { font-size: 15px; margin: 0 0 4px; letter-spacing: .2px; }
+    aside .sub { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+    .new-form { display: flex; gap: 6px; margin-bottom: 16px; }
+    input, button, textarea {
+      font: inherit; color: var(--text);
+      background: var(--panel2); border: 1px solid var(--line);
+      border-radius: 6px; padding: 8px 10px; outline: none;
+    }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    button {
+      background: #21262d; cursor: pointer; white-space: nowrap;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #1f6feb; border-color: #1f6feb; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    #list { display: flex; flex-direction: column; gap: 6px; }
+    .item {
+      text-align: left; width: 100%; padding: 10px;
+      border: 1px solid transparent; border-radius: 8px;
+      background: transparent; cursor: pointer;
+    }
+    .item:hover { background: var(--panel2); }
+    .item.active { background: var(--panel2); border-color: var(--line); }
+    .item .topic { display: block; font-size: 13px; margin-bottom: 3px; }
+    .item .meta { color: var(--muted); font-size: 11px; display: flex; gap: 8px; align-items: center; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; }
+    .dot.running { background: var(--yellow); box-shadow: 0 0 0 3px rgba(210,153,34,.15); }
+    .dot.done { background: var(--green); }
+    .dot.error { background: var(--red); }
+    main { overflow: auto; padding: 26px 30px 80px; }
+    #empty { color: var(--muted); margin-top: 18vh; text-align: center; }
+    #detail[hidden] { display: none; }
+    .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    h2 { margin: 0 0 6px; font-size: 22px; line-height: 1.3; }
+    .meta { color: var(--muted); font-size: 12px; display: flex; gap: 14px; flex-wrap: wrap; }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 12px; border: 1px solid var(--line); color: var(--muted);
+    }
+    .ppt {
+      color: var(--muted); text-decoration: none; font-size: 12px;
+      border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px;
+    }
+    .ppt:hover { color: var(--text); border-color: var(--accent); }
+    .ppt.ready { color: var(--green); border-color: rgba(63,185,80,.5); }
+    #fork-btn { background: #21262d; font-size: 12px; }
+    #fork-btn:hover { border-color: var(--accent); }
+    .badge.running { color: var(--yellow); border-color: rgba(210,153,34,.5); }
+    .badge.done { color: var(--green); border-color: rgba(63,185,80,.5); }
+    .progress { display: flex; gap: 8px; margin: 22px 0 24px; }
+    .step { flex: 1; }
+    .step .bar { height: 5px; border-radius: 99px; background: #21262d; }
+    .step.done .bar { background: var(--green); }
+    .step.active .bar { background: var(--yellow); }
+    .step .label { margin-top: 6px; font-size: 11px; color: var(--muted); }
+    .step.active .label { color: var(--yellow); }
+    .grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 22px; }
+    section { margin-bottom: 22px; }
+    h3 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 10px; }
+    #log {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+      padding: 12px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; color: #c9d1d9; max-height: 280px; overflow: auto;
+    }
+    #log div { margin: 3px 0; }
+    #sources a { color: var(--accent); text-decoration: none; display: block; margin: 8px 0; font-size: 13px; }
+    #sources a:hover { text-decoration: underline; }
+    #sources .hint { color: var(--muted); font-size: 11px; margin-top: 10px; }
+    #report {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+      padding: 16px 18px; white-space: pre-wrap; word-break: break-word;
+      font: 13px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #d1d9e0; min-height: 60px;
+    }
+    .steer {
+      position: sticky; bottom: 0; margin-top: 20px; padding: 14px 0 6px;
+      background: linear-gradient(180deg, transparent, var(--bg) 22%);
+      display: flex; gap: 8px;
+    }
+    .steer input { flex: 1; }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+    #toast {
+      position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+      background: #21262d; border: 1px solid var(--line); color: var(--text);
+      padding: 9px 14px; border-radius: 8px; opacity: 0; pointer-events: none;
+      transition: opacity .2s; font-size: 13px; max-width: 80vw;
+    }
+    #toast.show { opacity: 1; }
+    #conn { font-size: 11px; color: var(--muted); }
+    #conn.ok { color: var(--green); }
+    @media (max-width: 820px) {
+      #app { grid-template-columns: 1fr; height: auto; }
+      aside { border-right: 0; border-bottom: 1px solid var(--line); }
+      .grid { grid-template-columns: 1fr; }
+      main { padding: 20px 16px 90px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h1>pi durable · research agent</h1>
+    <div class="sub">多标签页共享同一份状态 · <span id="conn">connecting…</span></div>
+
+    <form class="new-form" id="new-form">
+      <input id="new-topic" placeholder="调研主题，例如：AI 编程助手" autocomplete="off" />
+      <button class="primary" type="submit">新建</button>
+    </form>
+
+    <div id="list"></div>
+  </aside>
+
+  <main>
+    <div id="empty">还没有调研。左边输入一个主题，开始第一条 conversation。</div>
+
+    <div id="detail" hidden>
+      <div class="top">
+        <div>
+          <h2 id="topic"></h2>
+          <div class="meta">
+            <span>conversation <code id="cid"></code></span>
+            <span>task <code id="tid"></code></span>
+            <span id="fork-meta" hidden></span>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <select id="style-select" title="PPT 风格" style="font-size:12px;padding:4px 8px">
+            <option value="editorial">编辑风</option>
+            <option value="dark">深色</option>
+            <option value="warm">暖色杂志</option>
+            <option value="mono">极简黑白</option>
+          </select>
+          <button id="fork-btn" class="ppt" type="button" title="从当前会话的最新 entry 分叉">Fork 分支</button>
+          <a id="ppt-link" class="ppt" href="#" target="_blank" rel="noreferrer">打开 PPT 报告 ↗</a>
+          <span class="badge" id="badge"></span>
+        </div>
+      </div>
+
+      <div class="progress" id="progress"></div>
+
+      <div class="grid">
+        <section>
+          <h3>运行日志</h3>
+          <div id="log"></div>
+        </section>
+        <section>
+          <h3>来源</h3>
+          <div id="sources"></div>
+        </section>
+      </div>
+
+      <section>
+        <h3>报告</h3>
+        <pre id="report"></pre>
+      </section>
+
+      <form class="steer" id="steer-form">
+        <select id="steer-kind" title="steer 类型">
+          <option value="note">steer 指令</option>
+          <option value="addendum">追加议题</option>
+        </select>
+        <input id="steer-text" placeholder="发送 steer：例如「聚焦开发者，不要营销腔」" autocomplete="off" />
+        <button type="submit" id="steer-btn">发送 steer</button>
+      </form>
+      <div class="hint" id="steer-hint"></div>
+    </div>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const STATUS = {
+  queued: "排队中",
+  planning: "拆解问题",
+  searching: "搜索中",
+  reading: "精读中",
+  analyzing: "分析中",
+  deepening: "补充调研",
+  writing: "成稿中",
+  done: "已完成",
+};
+const STEPS = ["拆解", "搜索", "市场面", "竞品面", "用户面", "分析", "补充", "成稿"];
+
+let state = { conversations: [] };
+let selected = new URLSearchParams(location.search).get("c");
+let lastJson = "";
+
+const conn = $("#conn");
+const list = $("#list");
+const detail = $("#detail");
+const empty = $("#empty");
+const steerInput = $("#steer-text");
+const steerBtn = $("#steer-btn");
+const steerHint = $("#steer-hint");
+
+function toast(message) {
+  const el = $("#toast");
+  el.textContent = message;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function select(id) {
+  selected = String(id);
+  const url = new URL(location.href);
+  url.searchParams.set("c", selected);
+  history.replaceState(null, "", url);
+  render();
+}
+
+function renderList() {
+  if (!state.conversations.length) {
+    list.innerHTML = '<div class="hint">（空）</div>';
+    return;
+  }
+  list.innerHTML = state.conversations.map((c) => {
+    const active = c.id === selected ? " active" : "";
+    const cls = c.status === "done" ? "done" : c.taskStatus === "missing" ? "error" : "running";
+    return `<button class="item${active}" data-id="${esc(c.id)}">
+      <span class="topic">${esc(c.topic)}</span>
+      <span class="meta"><span class="dot ${cls}"></span>${esc(STATUS[c.status] ?? c.status)} · #${esc(c.id)}</span>
+    </button>`;
+  }).join("");
+}
+
+function renderDetail() {
+  const c = state.conversations.find((x) => x.id === selected) ?? state.conversations[0];
+  if (!c) {
+    detail.hidden = true;
+    empty.hidden = false;
+    return;
+  }
+  if (c.id !== selected) selected = c.id;
+  detail.hidden = false;
+  empty.hidden = true;
+
+  $("#topic").textContent = c.topic;
+  $("#cid").textContent = c.id;
+  $("#tid").textContent = c.taskStatus;
+  const badge = $("#badge");
+  badge.textContent = STATUS[c.status] ?? c.status;
+  badge.className = "badge " + (c.status === "done" ? "done" : "running");
+
+  $("#progress").innerHTML = STEPS.map((label, i) => {
+    const n = i + 1;
+    const cls = c.status === "done" || c.progress > n ? "done" : c.progress === n ? "active" : "";
+    return `<div class="step ${cls}"><div class="bar"></div><div class="label">${esc(label)}</div></div>`;
+  }).join("");
+
+  $("#log").innerHTML = (c.log ?? []).slice(-40).map((line) => `<div>${esc(line)}</div>`).join("") || '<div class="hint">等待中…</div>';
+
+  $("#sources").innerHTML = (c.sources ?? []).length
+    ? c.sources.map((s) => `<a href="${esc(s.url)}" target="_blank" rel="noreferrer">${esc(s.title)}</a>`).join("") +
+      '<div class="hint">演示用 mock 来源；换成真实搜索 API 即可。</div>'
+    : '<div class="hint">还没有搜索到来源。</div>';
+
+  $("#report").textContent = c.report ?? "报告生成后会出现在这里；完成后可打开右侧的 PPT 版。";
+
+  const styleSelect = $("#style-select");
+  if (styleSelect) styleSelect.value = c.style ?? "editorial";
+  const forkMeta = $("#fork-meta");
+  if (forkMeta) {
+    forkMeta.hidden = !c.forkedFrom;
+    forkMeta.textContent = c.forkedFrom ? `fork ← #${c.forkedFrom}` : "";
+  }
+
+  const ppt = $("#ppt-link");
+  ppt.href = `/report/${c.id}`;
+  ppt.classList.toggle("ready", c.status === "done");
+  ppt.textContent = c.status === "done" ? "打开 PPT 报告 ↗" : "查看实时报告 ↗";
+
+  const running = c.status !== "done";
+  steerBtn.disabled = !running;
+  steerInput.disabled = !running;
+  steerInput.placeholder = running
+    ? "steer 指令，或选择「追加议题」后输入：例如「多模态 Agent 的成本」"
+    : "调研已结束；可以新建一条 conversation";
+  steerHint.textContent = running
+    ? "追加议题会在下一个补调 phase 消费；如果成稿前才发，会自动再补一轮。风格指令写在 steer 里也能识别。"
+    : "调研已结束，无法再 steer。";
+}
+
+function render() {
+  if (!selected || !state.conversations.some((c) => c.id === selected)) {
+    selected = state.conversations[0]?.id ?? null;
+  }
+  renderList();
+  renderDetail();
+}
+
+list.addEventListener("click", (event) => {
+  const item = event.target.closest(".item");
+  if (item) select(item.dataset.id);
+});
+
+$("#new-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = $("#new-topic");
+  const topic = input.value.trim();
+  if (!topic) return;
+  const button = event.submitter;
+  button.disabled = true;
+  try {
+    const res = await fetch("/api/conversations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ topic }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "create failed");
+    input.value = "";
+    state = data.state;
+    select(data.id);
+    toast("已创建 conversation #" + data.id);
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#steer-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = steerInput.value.trim();
+  if (!text || !selected) return;
+  const kind = $("#steer-kind").value;
+  steerBtn.disabled = true;
+  try {
+    const res = await fetch(`/api/conversations/${selected}/steer`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text, kind }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "steer failed");
+    steerInput.value = "";
+    $("#steer-kind").value = "note";
+    state = data.state;
+    render();
+    toast(kind === "addendum" ? "追加议题已提交" : "steer 已提交");
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    steerBtn.disabled = false;
+  }
+});
+
+$("#fork-btn").addEventListener("click", async () => {
+  const c = state.conversations.find((x) => x.id === selected);
+  if (!c) return;
+  const topic = prompt("分支调研主题", `${c.topic} · 分支`);
+  if (!topic) return;
+  try {
+    const res = await fetch(`/api/conversations/${selected}/fork`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ topic }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "fork failed");
+    state = data.state;
+    select(data.id);
+    toast("已 fork 新分支 #" + data.id);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+$("#style-select").addEventListener("change", async (event) => {
+  if (!selected) return;
+  const style = event.target.value;
+  try {
+    const res = await fetch(`/api/conversations/${selected}/style`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ style }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error ?? "style failed");
+    state = data.state;
+    render();
+    toast("PPT 风格已切换：" + style);
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+const STATIC = new URLSearchParams(location.search).has("static");
+if (STATIC) {
+  fetch("/api/state").then((r) => r.json()).then((next) => {
+    state = next;
+    render();
+  });
+} else {
+const es = new EventSource("/events");
+es.onopen = () => {
+  conn.textContent = "live";
+  conn.className = "ok";
+  conn.dataset.live = "1";
+};
+es.onerror = () => {
+  conn.textContent = "reconnecting…";
+  conn.className = "";
+  delete conn.dataset.live;
+};
+es.onmessage = (event) => {
+  const next = JSON.parse(event.data);
+  if (conn.dataset.live === "1") {
+    const n = next.clients ?? 1;
+    conn.textContent = `live · ${n} client${n === 1 ? "" : "s"}`;
+  }
+  const text = JSON.stringify(next);
+  if (text === lastJson) return;
+  lastJson = text;
+  state = next;
+  render();
+};
+}
+
+render();
+</script>
+</body>
+</html>

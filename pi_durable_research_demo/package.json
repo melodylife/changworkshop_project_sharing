@@ -1,0 +1,23 @@
+{
+  "name": "pi-durable-demo",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "Small, deterministic demo of pi durable: durable tasks, crash recovery, idempotent submit, forks, documents.",
+  "scripts": {
+    "demo": "node --experimental-strip-types src/demo.ts",
+    "web": "node --experimental-strip-types src/server.ts",
+    "minimal": "node --experimental-strip-types src/minimal.ts",
+    "status": "node --experimental-strip-types src/demo.ts status",
+    "reset": "node --experimental-strip-types src/demo.ts reset"
+  },
+  "dependencies": {
+    "@earendil-works/chord": "1.5.0",
+    "@earendil-works/pi-ai": "1.5.0",
+    "@earendil-works/pi-durable": "1.5.0",
+    "@earendil-works/pi-schema": "1.5.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}
